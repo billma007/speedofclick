@@ -1,0 +1,327 @@
+import SwiftUI
+import Charts
+
+/// Sidebar sections for the main application window.
+enum SidebarItem: Hashable {
+    case dashboard
+    case analysis
+    case widgetSettings
+}
+
+/// Root container that hosts dashboard, analysis, and settings views.
+struct ContentView: View {
+    @State private var selectedSidebarItem: SidebarItem? = .dashboard
+    
+    var body: some View {
+        NavigationSplitView {
+            List(selection: $selectedSidebarItem) {
+                Label(L10n.text("sidebar.dashboard"), systemImage: "chart.xyaxis.line").tag(SidebarItem.dashboard)
+                Label(L10n.text("sidebar.analysis"), systemImage: "chart.bar.xaxis").tag(SidebarItem.analysis)
+                Label(L10n.text("sidebar.widget_settings"), systemImage: "widget.small").tag(SidebarItem.widgetSettings)
+            }
+            .listStyle(.sidebar)
+            .navigationSplitViewColumnWidth(180)
+        } detail: {
+            Group {
+                if selectedSidebarItem == .dashboard {
+                    DashboardView()
+                } else if selectedSidebarItem == .analysis {
+                    DataAnalysisView()
+                } else if selectedSidebarItem == .widgetSettings {
+                    WidgetSettingsView()
+                } else {
+                    Text(L10n.text("sidebar.select_mode"))
+                }
+            }
+            .frame(minWidth: 540, minHeight: 400)
+            .background(VisualEffectView().ignoresSafeArea())
+        }
+    }
+}
+
+/// Configuration view for widget range and data management actions.
+struct WidgetSettingsView: View {
+    @ObservedObject private var dataManager = TypingDataManager.shared
+    @State private var dataActionMessage: String = ""
+    @State private var showClearDataConfirm: Bool = false
+    
+    var body: some View {
+        VStack(alignment: .leading, spacing: 20) {
+            Text(L10n.text("widget.settings.title"))
+                .font(.title2)
+                .fontWeight(.bold)
+            
+            Text(L10n.text("widget.settings.description"))
+                .foregroundColor(.secondary)
+                .lineSpacing(4)
+                .lineLimit(nil)
+                .fixedSize(horizontal: false, vertical: true)
+                .frame(maxWidth: .infinity, alignment: .leading)
+            
+            Divider()
+            
+            VStack(alignment: .leading, spacing: 10) {
+                Text(L10n.text("widget.settings.range_title"))
+                    .font(.headline)
+                
+                Picker(L10n.text("widget.settings.time_span"), selection: $dataManager.widgetTimeWindow) {
+                    ForEach(WidgetTimeWindow.allCases) { window in
+                        Text(window.title).tag(window)
+                    }
+                }
+                .pickerStyle(.radioGroup)
+                .frame(maxWidth: .infinity, alignment: .leading)
+            }
+            .padding(.vertical, 8)
+            
+            Spacer()
+            
+            Divider()
+            
+            VStack(alignment: .leading, spacing: 10) {
+                Text(L10n.text("widget.settings.data_management"))
+                    .font(.headline)
+                    .foregroundColor(.secondary)
+
+                HStack(spacing: 10) {
+                    Button(L10n.text("widget.settings.clear_data")) {
+                        showClearDataConfirm = true
+                    }
+                    .buttonStyle(.borderedProminent)
+
+                    Button(L10n.text("widget.settings.export_data")) {
+                        StorageManager.shared.exportData { result in
+                            switch result {
+                            case .success(let url):
+                                dataActionMessage = L10n.format("widget.settings.export_success", url.lastPathComponent)
+                            case .failure(let error):
+                                dataActionMessage = L10n.format("widget.settings.export_failed", error.localizedDescription)
+                            }
+                        }
+                    }
+                    .buttonStyle(.bordered)
+
+                    Button(L10n.text("widget.settings.import_data")) {
+                        StorageManager.shared.importData { result in
+                            switch result {
+                            case .success(let fileCount):
+                                TypingDataManager.shared.reloadDataFromStorage()
+                                dataActionMessage = L10n.format("widget.settings.import_success", fileCount)
+                            case .failure(let error):
+                                dataActionMessage = L10n.format("widget.settings.import_failed", error.localizedDescription)
+                            }
+                        }
+                    }
+                    .buttonStyle(.bordered)
+                }
+
+                Text(dataActionMessage.isEmpty ? L10n.text("widget.settings.default_hint") : dataActionMessage)
+                    .font(.caption)
+                    .foregroundColor(.secondary)
+            }
+            .padding(.top, 16)
+        }
+        .padding(32)
+        .alert(L10n.text("widget.settings.clear_confirm_title"), isPresented: $showClearDataConfirm) {
+            Button(L10n.text("common.cancel"), role: .cancel) {}
+            Button(L10n.text("widget.settings.clear_confirm_action"), role: .destructive) {
+                StorageManager.shared.clearAllData { result in
+                    switch result {
+                    case .success:
+                        TypingDataManager.shared.reloadDataFromStorage()
+                        dataActionMessage = L10n.text("widget.settings.clear_success")
+                    case .failure(let error):
+                        dataActionMessage = L10n.format("widget.settings.clear_failed", error.localizedDescription)
+                    }
+                }
+            }
+        } message: {
+            Text(L10n.text("widget.settings.clear_confirm_message"))
+        }
+    }
+}
+
+struct DashboardView: View {
+    @ObservedObject private var eventMonitor = EventMonitor.shared
+    @StateObject private var permissionsManager = PermissionsManager()
+    @ObservedObject private var dataManager = TypingDataManager.shared
+    
+    var body: some View {
+        let averageHits = dataManager.chartData.isEmpty
+            ? 0
+            : dataManager.chartData.reduce(0.0) { $0 + $1.value } / Double(dataManager.chartData.count)
+
+        VStack(spacing: 0) {
+            // MARK: Header Controls
+            HStack(alignment: .bottom) {
+                VStack(alignment: .leading, spacing: 4) {
+                    Text(L10n.text("app.title"))
+                        .font(.title2)
+                        .fontWeight(.bold)
+
+                    Text(L10n.text("dashboard.realtime_speed"))
+                        .font(.subheadline)
+                        .foregroundColor(.secondary)
+                    HStack(alignment: .firstTextBaseline, spacing: 4) {
+                        Text(dataManager.currentSpeedStr)
+                            .font(.system(size: 40, weight: .bold, design: .rounded))
+                            .contentTransition(.numericText())
+                        Text(L10n.format("dashboard.count_per_window", L10n.text("common.times_unit"), dataManager.selectedWindow.localizedTitle))
+                            .font(.headline)
+                            .foregroundColor(.secondary)
+                        Text("(\(dataManager.liveSpeedStr))")
+                            .font(.subheadline)
+                            .foregroundStyle(.tertiary)
+                            .padding(.leading, 4)
+                    }
+                }
+                
+                Spacer()
+                
+                VStack(alignment: .trailing, spacing: 8) {
+                    HStack(spacing: 8) {
+                        Text(L10n.text("dashboard.time_range"))
+                            .font(.caption)
+                            .foregroundColor(.secondary)
+                        Picker("", selection: $dataManager.selectedWindow) {
+                            ForEach(TimeWindow.allCases) { window in
+                                Text(window.localizedTitle).tag(window)
+                            }
+                        }
+                        .labelsHidden()
+                        .pickerStyle(.menu)
+                        .frame(width: 120)
+                    }
+                    
+                    HStack(spacing: 8) {
+                        Text(L10n.text("dashboard.chart_type"))
+                            .font(.caption)
+                            .foregroundColor(.secondary)
+                        Picker("", selection: $dataManager.chartStyle) {
+                            ForEach(ChartStyle.allCases) { style in
+                                Text(style.localizedTitle).tag(style)
+                            }
+                        }
+                        .labelsHidden()
+                        .pickerStyle(.segmented)
+                        .frame(width: 170)
+                    }
+                }
+            }
+            .padding(.horizontal, 24)
+            .padding(.top, 24)
+            .padding(.bottom, 16)
+            
+            // MARK: Realtime Chart
+            Chart(dataManager.chartData) { point in
+                if dataManager.chartStyle == .line {
+                    LineMark(
+                        x: .value("Time", point.time),
+                        y: .value("Hits", point.value)
+                    )
+                    .interpolationMethod(.catmullRom)
+                    .foregroundStyle(LinearGradient(colors: [.cyan, .green], startPoint: .leading, endPoint: .trailing))
+                    .lineStyle(StrokeStyle(lineWidth: 3, lineCap: .round, lineJoin: .round))
+                    
+                    AreaMark(
+                        x: .value("Time", point.time),
+                        y: .value("Hits", point.value)
+                    )
+                    .interpolationMethod(.catmullRom)
+                    .foregroundStyle(LinearGradient(
+                        colors: [.green.opacity(0.25), .cyan.opacity(0.08), .clear],
+                        startPoint: .top,
+                        endPoint: .bottom
+                    ))
+                } else {
+                    BarMark(
+                        x: .value("Time", point.time),
+                        y: .value("Hits", point.value)
+                    )
+                    .foregroundStyle(
+                        point.value >= averageHits
+                        ? LinearGradient(colors: [.mint.opacity(0.95), .teal.opacity(0.95)], startPoint: .bottom, endPoint: .top)
+                        : LinearGradient(colors: [.cyan.opacity(0.95), .blue.opacity(0.85)], startPoint: .bottom, endPoint: .top)
+                    )
+                    .clipShape(RoundedRectangle(cornerRadius: 4))
+                }
+
+                RuleMark(y: .value(L10n.text("analysis.avg_label"), averageHits))
+                    .lineStyle(StrokeStyle(lineWidth: 1.6, dash: [4, 3]))
+                    .foregroundStyle(Color.green.opacity(0.9))
+                    .annotation(position: .top, alignment: .trailing) {
+                        Text(L10n.format("dashboard.avg_label", Int(averageHits.rounded())))
+                            .font(.caption.weight(.bold))
+                            .foregroundColor(Color(NSColor.labelColor))
+                            .padding(.horizontal, 6)
+                            .padding(.vertical, 2)
+                            .background(.ultraThinMaterial)
+                            .clipShape(Capsule())
+                            .overlay(
+                                Capsule().stroke(Color.green.opacity(0.35), lineWidth: 0.8)
+                            )
+                    }
+            }
+            .chartXScale(domain: dataManager.windowStart...dataManager.windowEnd)
+            .chartYAxis {
+                AxisMarks(position: .leading)
+            }
+            .chartXAxis {
+                AxisMarks(values: .automatic) { _ in
+                    AxisGridLine()
+                    AxisTick()
+                    AxisValueLabel()
+                }
+            }
+            // Animate only when chart data changes to avoid unnecessary layout churn.
+            .animation(.easeInOut(duration: 0.2), value: dataManager.chartData)
+            .frame(height: 250)
+            .padding(.horizontal, 24)
+            
+            Spacer()
+            
+            Divider()
+            // MARK: Footer Controls
+            HStack {
+                Toggle(L10n.text("dashboard.auto_start"), isOn: Binding(
+                    get: { permissionsManager.isAutoStartEnabled },
+                    set: { _ in permissionsManager.toggleAutoStart() }
+                ))
+                .toggleStyle(.switch)
+                
+                Spacer()
+                
+                Button(action: {
+                    NSApplication.shared.terminate(nil)
+                }) {
+                    Text(L10n.text("common.quit"))
+                        .foregroundColor(.red)
+                }
+                .buttonStyle(.borderless)
+            }
+            .padding(.horizontal, 24)
+            .padding(.vertical, 16)
+            .background(Color(NSColor.controlBackgroundColor))
+        }
+        .onAppear {
+            dataManager.startUpdating()
+        }
+    }
+}
+
+/// Lightweight wrapper around `NSVisualEffectView` for background materials.
+struct VisualEffectView: NSViewRepresentable {
+    func makeNSView(context: Context) -> NSVisualEffectView {
+        let view = NSVisualEffectView()
+        view.blendingMode = .behindWindow
+        view.state = .active
+        view.material = .sidebar
+        return view
+    }
+    
+    func updateNSView(_ nsView: NSVisualEffectView, context: Context) {}
+}
+
+#Preview {
+    ContentView()
+}

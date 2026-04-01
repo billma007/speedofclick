@@ -1,0 +1,378 @@
+import Foundation
+
+public enum L10n {
+    public static let overrideKey = "speedofclick.language.override"
+
+    public enum AppLanguage: String, CaseIterable, Identifiable {
+        case system
+        case zh
+        case en
+        case fr
+
+        public var id: String { rawValue }
+
+        public var titleKey: String {
+            switch self {
+            case .system: return "menu.language.system"
+            case .zh: return "menu.language.zh"
+            case .en: return "menu.language.en"
+            case .fr: return "menu.language.fr"
+            }
+        }
+    }
+
+    public static func persistLanguageOverride(_ rawValue: String) {
+        UserDefaults.standard.set(rawValue, forKey: overrideKey)
+        UserDefaults(suiteName: SharedConstants.appGroupIdentifier)?.set(rawValue, forKey: overrideKey)
+    }
+
+    private static func normalizedLanguageCode(_ raw: String) -> String? {
+        let value = raw.lowercased()
+        if value == AppLanguage.zh.rawValue || value.hasPrefix("zh-hans") || value.hasPrefix("zh-hant") || value.hasPrefix("zh") {
+            return "zh"
+        }
+        if value == AppLanguage.fr.rawValue || value.hasPrefix("fr") {
+            return "fr"
+        }
+        if value == AppLanguage.en.rawValue || value.hasPrefix("en") {
+            return "en"
+        }
+        return nil
+    }
+
+    private static func languageCode() -> String {
+        if let overrideRaw = UserDefaults.standard.string(forKey: overrideKey),
+           overrideRaw != AppLanguage.system.rawValue,
+           let mapped = normalizedLanguageCode(overrideRaw) {
+            return mapped
+        }
+
+        let preferred = Locale.preferredLanguages.first?.lowercased() ?? Locale.current.identifier.lowercased()
+        if preferred.hasPrefix("zh-hans") || preferred.hasPrefix("zh-hant") || preferred.hasPrefix("zh") {
+            return "zh"
+        }
+        if preferred.hasPrefix("fr") { return "fr" }
+        return "en"
+    }
+
+    private static let zh: [String: String] = [
+        "app.title": "Speed of Click",
+        "sidebar.dashboard": "实时分析",
+        "sidebar.analysis": "历史连击",
+        "sidebar.widget_settings": "软件设置",
+        "sidebar.select_mode": "请选择一个模式",
+
+        "widget.settings.title": "桌面小组件刷新与显示策略",
+        "widget.settings.description": "为了省电，macOS 会限制桌面小组件的最高刷新频率（通常只能几分钟刷新一次）。因此，小组件更适合用来统览长期的宏观数据，而不是闪烁跳动的秒级数据。",
+        "widget.settings.range_title": "选择小组件数据跨度 (固定为12根柱子)",
+        "widget.settings.time_span": "时间跨度",
+        "widget.settings.data_management": "数据管理",
+        "widget.settings.clear_data": "清空数据",
+        "widget.settings.export_data": "导出数据",
+        "widget.settings.import_data": "导入数据",
+        "widget.settings.default_hint": "可将日志清空或导出为 JSON，并可再次导入恢复。",
+        "widget.settings.clear_success": "已清空本地数据。",
+        "widget.settings.clear_failed": "清空失败：%@",
+        "widget.settings.clear_confirm_title": "确认清空数据",
+        "widget.settings.clear_confirm_message": "此操作会删除本地全部统计数据且不可恢复，是否继续？",
+        "widget.settings.clear_confirm_action": "确认清空",
+        "widget.settings.export_success": "导出成功：%@",
+        "widget.settings.export_failed": "导出失败：%@",
+        "widget.settings.import_success": "导入成功：%d 个数据文件。",
+        "widget.settings.import_failed": "导入失败：%@",
+
+        "dashboard.realtime_speed": "实时速度",
+        "dashboard.count_per_window": "%@ / %@",
+        "dashboard.time_range": "时间范围",
+        "dashboard.chart_type": "图表类型",
+        "dashboard.avg_label": "均值 %d",
+        "dashboard.auto_start": "开机自启动",
+        "common.quit": "退出",
+
+        "analysis.daily_title": "按日统计敲击数",
+        "analysis.weekly_title": "每周汇总数",
+        "analysis.mode": "视图模式",
+        "analysis.day": "日",
+        "analysis.week": "周",
+        "analysis.avg": "平均: %d %@",
+        "analysis.no_data": "暂无数据",
+        "analysis.avg_label": "均值 %d",
+        "analysis.today": "今天",
+        "analysis.hour_suffix": "%d时",
+
+        "menu.open_panel": "打开主面板",
+        "menu.quit": "退出 Speed of Click",
+        "menu.language": "Language",
+        "menu.language.system": "跟随系统",
+        "menu.language.zh": "中文",
+        "menu.language.en": "English",
+        "menu.language.fr": "Francais",
+        "menu.help.open": "Speed of Click 帮助",
+        "help.title": "Speed of Click 帮助",
+        "help.ok": "我知道了",
+        "help.body": "1. 首次使用请先授予辅助功能权限，应用才可统计全局键盘输入。\n2. 实时分析页可切换时间范围与图表类型，查看当前输入强度。\n3. 历史连击页支持按日/按周查看，帮助识别你的输入习惯。\n4. 软件设置页可设置小组件统计跨度，并支持清空、导出、导入 JSON 数据。\n5. 顶部菜单 Language 可手动切换语言；选择跟随系统时：简中/繁中为中文，法语为法语，其它为英语。",
+
+        "permissions.title": "Speed of Click 需要系统权限",
+        "permissions.description": "为了能够在后台静默无感地统计您的键盘敲击速度，应用需要获取\n“辅助功能”(Accessibility) 权限。",
+        "permissions.open_settings": "打开系统设置授权",
+        "permissions.waiting": "等待授权...",
+
+        "timewindow.sec10": "10秒",
+        "timewindow.sec30": "30秒",
+        "timewindow.min1": "1分钟",
+        "timewindow.min5": "5分钟",
+        "timewindow.min10": "10分钟",
+        "timewindow.min30": "30分钟",
+        "timewindow.hour1": "1小时",
+
+        "chart.line": "曲线图",
+        "chart.bar": "柱状图",
+
+        "widget.window.1h": "过去 1 小时内",
+        "widget.window.3h": "过去 3 小时内",
+        "widget.window.12h": "过去 12 小时内",
+        "widget.display_name": "极速测键 历史",
+        "widget.description": "在桌面上展示宏观的键盘使用情况。",
+        "widget.average": "均值 %d",
+
+        "widget.span.1h": "1小时内 (每5分钟一柱)",
+        "widget.span.3h": "3小时内 (每15分钟一柱)",
+        "widget.span.12h": "12小时内 (每小时一柱)",
+
+        "common.times_unit": "次",
+        "common.cancel": "取消",
+        "common.cancelled": "用户取消了操作"
+    ]
+
+    private static let en: [String: String] = [
+        "app.title": "Speed of Click",
+        "sidebar.dashboard": "Realtime Analysis",
+        "sidebar.analysis": "History",
+        "sidebar.widget_settings": "Software Settings",
+        "sidebar.select_mode": "Please select a mode",
+
+        "widget.settings.title": "Desktop Widget Refresh & Display Policy",
+        "widget.settings.description": "To save power, macOS limits widget refresh frequency (usually every few minutes). Widgets are better for long-term overview data rather than second-level real-time updates.",
+        "widget.settings.range_title": "Widget time span (fixed to 12 bars)",
+        "widget.settings.time_span": "Time Span",
+        "widget.settings.data_management": "Data Management",
+        "widget.settings.clear_data": "Clear Data",
+        "widget.settings.export_data": "Export Data",
+        "widget.settings.import_data": "Import Data",
+        "widget.settings.default_hint": "You can clear logs, export to JSON, and import later to restore.",
+        "widget.settings.clear_success": "Local data cleared.",
+        "widget.settings.clear_failed": "Clear failed: %@",
+        "widget.settings.clear_confirm_title": "Confirm Data Deletion",
+        "widget.settings.clear_confirm_message": "This will permanently delete all local statistics and cannot be undone. Continue?",
+        "widget.settings.clear_confirm_action": "Delete All Data",
+        "widget.settings.export_success": "Exported: %@",
+        "widget.settings.export_failed": "Export failed: %@",
+        "widget.settings.import_success": "Imported successfully: %d files.",
+        "widget.settings.import_failed": "Import failed: %@",
+
+        "dashboard.realtime_speed": "Realtime Speed",
+        "dashboard.count_per_window": "%@ / %@",
+        "dashboard.time_range": "Time Range",
+        "dashboard.chart_type": "Chart Type",
+        "dashboard.avg_label": "Avg %d",
+        "dashboard.auto_start": "Launch at Login",
+        "common.quit": "Quit",
+
+        "analysis.daily_title": "Daily Keystrokes",
+        "analysis.weekly_title": "Weekly Summary",
+        "analysis.mode": "View Mode",
+        "analysis.day": "Day",
+        "analysis.week": "Week",
+        "analysis.avg": "Average: %d %@",
+        "analysis.no_data": "No data",
+        "analysis.avg_label": "Avg %d",
+        "analysis.today": "Today",
+        "analysis.hour_suffix": "%dh",
+
+        "menu.open_panel": "Open Main Panel",
+        "menu.quit": "Quit Speed of Click",
+        "menu.language": "Language",
+        "menu.language.system": "Follow System",
+        "menu.language.zh": "Chinese",
+        "menu.language.en": "English",
+        "menu.language.fr": "French",
+        "menu.help.open": "Speed of Click Help",
+        "help.title": "Speed of Click Help",
+        "help.ok": "OK",
+        "help.body": "1. Grant Accessibility permission on first launch so the app can count global keystrokes.\n2. In Realtime Analysis, switch time range and chart type to view current typing intensity.\n3. In History, use daily/weekly mode to review your typing patterns.\n4. In Software Settings, choose widget stats span and clear/export/import JSON data.\n5. Use the Language menu in the top bar to switch language manually. In System mode: Simplified/Traditional Chinese -> Chinese, French -> French, otherwise English.",
+
+        "permissions.title": "Speed of Click needs system permission",
+        "permissions.description": "To silently track your keystroke speed in the background, the app needs Accessibility permission.",
+        "permissions.open_settings": "Open System Settings",
+        "permissions.waiting": "Waiting for permission...",
+
+        "timewindow.sec10": "10s",
+        "timewindow.sec30": "30s",
+        "timewindow.min1": "1m",
+        "timewindow.min5": "5m",
+        "timewindow.min10": "10m",
+        "timewindow.min30": "30m",
+        "timewindow.hour1": "1h",
+
+        "chart.line": "Line",
+        "chart.bar": "Bar",
+
+        "widget.window.1h": "Past 1 hour",
+        "widget.window.3h": "Past 3 hours",
+        "widget.window.12h": "Past 12 hours",
+        "widget.display_name": "Speed of Click History",
+        "widget.description": "Show macro keyboard usage on desktop.",
+        "widget.average": "Avg %d",
+
+        "widget.span.1h": "1 hour (5-min bins)",
+        "widget.span.3h": "3 hours (15-min bins)",
+        "widget.span.12h": "12 hours (1-hour bins)",
+
+        "common.times_unit": "hits",
+        "common.cancel": "Cancel",
+        "common.cancelled": "Operation cancelled"
+    ]
+
+    private static let fr: [String: String] = [
+        "app.title": "Speed of Click",
+        "sidebar.dashboard": "Analyse en temps reel",
+        "sidebar.analysis": "Historique",
+        "sidebar.widget_settings": "Parametres logiciel",
+        "sidebar.select_mode": "Veuillez selectionner un mode",
+
+        "widget.settings.title": "Politique d'actualisation et d'affichage du widget",
+        "widget.settings.description": "Pour economiser l'energie, macOS limite la frequence d'actualisation des widgets. Les widgets conviennent mieux a une vue d'ensemble long terme qu'a des mises a jour seconde par seconde.",
+        "widget.settings.range_title": "Plage temporelle du widget (12 barres fixes)",
+        "widget.settings.time_span": "Plage temporelle",
+        "widget.settings.data_management": "Gestion des donnees",
+        "widget.settings.clear_data": "Effacer les donnees",
+        "widget.settings.export_data": "Exporter les donnees",
+        "widget.settings.import_data": "Importer les donnees",
+        "widget.settings.default_hint": "Vous pouvez effacer les journaux, exporter en JSON puis reimporter plus tard.",
+        "widget.settings.clear_success": "Donnees locales effacees.",
+        "widget.settings.clear_failed": "Echec de l'effacement : %@",
+        "widget.settings.clear_confirm_title": "Confirmer la suppression des donnees",
+        "widget.settings.clear_confirm_message": "Cette action supprimera definitivement toutes les statistiques locales et ne peut pas etre annulee. Continuer ?",
+        "widget.settings.clear_confirm_action": "Tout supprimer",
+        "widget.settings.export_success": "Export reussi : %@",
+        "widget.settings.export_failed": "Echec de l'export : %@",
+        "widget.settings.import_success": "Import reussi : %d fichiers.",
+        "widget.settings.import_failed": "Echec de l'import : %@",
+
+        "dashboard.realtime_speed": "Vitesse en temps reel",
+        "dashboard.count_per_window": "%@ / %@",
+        "dashboard.time_range": "Plage",
+        "dashboard.chart_type": "Type de graphique",
+        "dashboard.avg_label": "Moy %d",
+        "dashboard.auto_start": "Demarrer a la connexion",
+        "common.quit": "Quitter",
+
+        "analysis.daily_title": "Frappes quotidiennes",
+        "analysis.weekly_title": "Resume hebdomadaire",
+        "analysis.mode": "Mode d'affichage",
+        "analysis.day": "Jour",
+        "analysis.week": "Semaine",
+        "analysis.avg": "Moyenne : %d %@",
+        "analysis.no_data": "Aucune donnee",
+        "analysis.avg_label": "Moy %d",
+        "analysis.today": "Aujourd'hui",
+        "analysis.hour_suffix": "%dh",
+
+        "menu.open_panel": "Ouvrir le panneau principal",
+        "menu.quit": "Quitter Speed of Click",
+        "menu.language": "Language",
+        "menu.language.system": "Suivre le systeme",
+        "menu.language.zh": "Chinois",
+        "menu.language.en": "Anglais",
+        "menu.language.fr": "Francais",
+        "menu.help.open": "Aide Speed of Click",
+        "help.title": "Aide Speed of Click",
+        "help.ok": "OK",
+        "help.body": "1. Accordez l'autorisation Accessibilite au premier lancement pour compter les frappes globales.\n2. Dans l'analyse en temps reel, changez la plage et le type de graphique pour voir l'intensite actuelle.\n3. Dans l'historique, utilisez le mode jour/semaine pour observer vos habitudes de frappe.\n4. Dans les parametres logiciel, choisissez la plage de stats du widget et effacez/exportez/importez les donnees JSON.\n5. Utilisez le menu Language en haut pour changer la langue manuellement. En mode systeme : chinois simplifie/traditionnel -> chinois, francais -> francais, sinon anglais.",
+
+        "permissions.title": "Speed of Click requiert une autorisation systeme",
+        "permissions.description": "Pour suivre discretement votre vitesse de frappe en arriere-plan, l'application a besoin de l'autorisation Accessibilite.",
+        "permissions.open_settings": "Ouvrir les reglages systeme",
+        "permissions.waiting": "En attente de l'autorisation...",
+
+        "timewindow.sec10": "10s",
+        "timewindow.sec30": "30s",
+        "timewindow.min1": "1min",
+        "timewindow.min5": "5min",
+        "timewindow.min10": "10min",
+        "timewindow.min30": "30min",
+        "timewindow.hour1": "1h",
+
+        "chart.line": "Courbe",
+        "chart.bar": "Barres",
+
+        "widget.window.1h": "Derniere heure",
+        "widget.window.3h": "Dernieres 3 heures",
+        "widget.window.12h": "Dernieres 12 heures",
+        "widget.display_name": "Historique Speed of Click",
+        "widget.description": "Afficher l'usage clavier global sur le bureau.",
+        "widget.average": "Moy %d",
+
+        "widget.span.1h": "1 heure (pas de 5 min)",
+        "widget.span.3h": "3 heures (pas de 15 min)",
+        "widget.span.12h": "12 heures (pas de 1 h)",
+
+        "common.times_unit": "frappes",
+        "common.cancel": "Annuler",
+        "common.cancelled": "Operation annulee"
+    ]
+
+    public static func text(_ key: String) -> String {
+        let lang = languageCode()
+        switch lang {
+        case "fr":
+            return fr[key] ?? en[key] ?? key
+        case "en":
+            return en[key] ?? zh[key] ?? key
+        default:
+            return zh[key] ?? en[key] ?? key
+        }
+    }
+
+    public static func format(_ key: String, _ args: CVarArg...) -> String {
+        let formatString = text(key)
+        return String(format: formatString, locale: Locale.current, arguments: args)
+    }
+}
+
+public enum WidgetTimeWindow: Int, CaseIterable, Identifiable {
+    case oneHour = 1
+    case threeHours = 3
+    case twelveHours = 12
+    
+    public var id: Int { rawValue }
+    
+    public var title: String {
+        switch self {
+        case .oneHour: return L10n.text("widget.span.1h")
+        case .threeHours: return L10n.text("widget.span.3h")
+        case .twelveHours: return L10n.text("widget.span.12h")
+        }
+    }
+    
+    public var totalTimeInterval: TimeInterval {
+        return TimeInterval(rawValue * 3600)
+    }
+    
+    public var stepInterval: TimeInterval {
+        switch self {
+        case .oneHour: return 300
+        case .threeHours: return 900
+        case .twelveHours: return 3600
+        }
+    }
+}
+
+/// Shared keys used across the main app and widget extension.
+public struct SharedConstants {
+    /// App Group used to share files and defaults between targets.
+    public static let appGroupIdentifier = "group.com.billma.speedofclick.shared"
+    public static let historyDataKey = "speedofclick_historical_data"
+    public static let widgetTimeWindowKey = "speedofclick_widget_window"
+}
+
