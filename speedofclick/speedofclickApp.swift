@@ -1,6 +1,7 @@
 import SwiftUI
 import WidgetKit
 import AppKit
+import Darwin
 
 /// Process-wide gate that limits true termination to explicit quit actions.
 final class TerminationGate {
@@ -81,6 +82,25 @@ struct speedofclickApp: App {
     @StateObject private var permissionsManager = PermissionsManager()
     @ObservedObject private var dataManager = TypingDataManager.shared
     @AppStorage(L10n.overrideKey) private var languageOverride: String = L10n.AppLanguage.system.rawValue
+
+    init() {
+#if DEBUG
+        // Allow Xcode Debug runs to replace stale local instances and attach to the fresh build.
+        if ProcessInfo.processInfo.environment["XCODE_VERSION_ACTUAL"] != nil {
+            if !SingleInstanceGuard.shared.acquire() {
+                SingleInstanceGuard.shared.terminateOtherInstances()
+                usleep(250_000)
+                _ = SingleInstanceGuard.shared.acquire()
+            }
+            return
+        }
+#endif
+
+        guard SingleInstanceGuard.shared.acquire() else {
+            SingleInstanceGuard.shared.activateExistingInstance()
+            exit(EXIT_SUCCESS)
+        }
+    }
     
     var body: some Scene {
         WindowGroup(id: "main") {

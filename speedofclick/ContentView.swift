@@ -1,11 +1,13 @@
 import SwiftUI
 import Charts
+import AppKit
 
 /// Sidebar sections for the main application window.
 enum SidebarItem: Hashable {
     case dashboard
     case analysis
     case widgetSettings
+    case about
 }
 
 /// Root container that hosts dashboard, analysis, and settings views.
@@ -18,6 +20,7 @@ struct ContentView: View {
                 Label(L10n.text("sidebar.dashboard"), systemImage: "chart.xyaxis.line").tag(SidebarItem.dashboard)
                 Label(L10n.text("sidebar.analysis"), systemImage: "chart.bar.xaxis").tag(SidebarItem.analysis)
                 Label(L10n.text("sidebar.widget_settings"), systemImage: "widget.small").tag(SidebarItem.widgetSettings)
+                Label(L10n.text("sidebar.about"), systemImage: "info.circle").tag(SidebarItem.about)
             }
             .listStyle(.sidebar)
             .navigationSplitViewColumnWidth(180)
@@ -29,6 +32,8 @@ struct ContentView: View {
                     DataAnalysisView()
                 } else if selectedSidebarItem == .widgetSettings {
                     WidgetSettingsView()
+                } else if selectedSidebarItem == .about {
+                    AboutSoftwareView()
                 } else {
                     Text(L10n.text("sidebar.select_mode"))
                 }
@@ -44,6 +49,7 @@ struct WidgetSettingsView: View {
     @ObservedObject private var dataManager = TypingDataManager.shared
     @State private var dataActionMessage: String = ""
     @State private var showClearDataConfirm: Bool = false
+    @State private var isCheckingUpdate: Bool = false
     
     var body: some View {
         VStack(alignment: .leading, spacing: 20) {
@@ -113,6 +119,7 @@ struct WidgetSettingsView: View {
                         }
                     }
                     .buttonStyle(.bordered)
+
                 }
 
                 Text(dataActionMessage.isEmpty ? L10n.text("widget.settings.default_hint") : dataActionMessage)
@@ -120,6 +127,26 @@ struct WidgetSettingsView: View {
                     .foregroundColor(.secondary)
             }
             .padding(.top, 16)
+
+            Divider()
+
+            VStack(alignment: .leading, spacing: 10) {
+                Text(L10n.text("widget.settings.software_updates"))
+                    .font(.headline)
+                    .foregroundColor(.secondary)
+
+                HStack(spacing: 10) {
+                    Button(isCheckingUpdate ? L10n.text("widget.settings.checking_updates") : L10n.text("widget.settings.check_updates")) {
+                        checkForUpdates()
+                    }
+                    .buttonStyle(.bordered)
+                    .disabled(isCheckingUpdate)
+
+                    Text(L10n.format("widget.settings.version", appVersion, appBuild))
+                        .font(.caption)
+                        .foregroundStyle(.secondary)
+                }
+            }
         }
         .padding(32)
         .alert(L10n.text("widget.settings.clear_confirm_title"), isPresented: $showClearDataConfirm) {
@@ -137,6 +164,110 @@ struct WidgetSettingsView: View {
             }
         } message: {
             Text(L10n.text("widget.settings.clear_confirm_message"))
+        }
+    }
+
+    private var appVersion: String {
+        Bundle.main.object(forInfoDictionaryKey: "CFBundleShortVersionString") as? String ?? "1.1.0"
+    }
+
+    private var appBuild: String {
+        Bundle.main.object(forInfoDictionaryKey: "CFBundleVersion") as? String ?? "1"
+    }
+
+    private func checkForUpdates() {
+        isCheckingUpdate = true
+        UpdateChecker.shared.checkForUpdates { result in
+            isCheckingUpdate = false
+            switch result {
+            case .upToDate:
+                dataActionMessage = L10n.format("widget.settings.up_to_date", appVersion)
+            case .updateAvailable(let latestVersion, let releaseURL):
+                let alert = NSAlert()
+                alert.messageText = L10n.text("widget.settings.update_available_title")
+                alert.informativeText = L10n.format("widget.settings.update_available_message", latestVersion)
+                alert.alertStyle = .informational
+                alert.addButton(withTitle: L10n.text("widget.settings.go_to_release"))
+                alert.addButton(withTitle: L10n.text("common.cancel"))
+
+                if alert.runModal() == .alertFirstButtonReturn {
+                    UpdateChecker.shared.openReleasePage(releaseURL)
+                    dataActionMessage = L10n.text("widget.settings.update_opened")
+                }
+            case .failed(let message):
+                dataActionMessage = L10n.format("widget.settings.update_check_failed", message)
+            }
+        }
+    }
+}
+
+/// About page for software metadata and author information.
+struct AboutSoftwareView: View {
+    private let repositoryURL = URL(string: "https://github.com/billma007/speedofclick")!
+    private let authorGitHubURL = URL(string: "https://github.com/billma007")!
+    private let authorWebsiteURL = URL(string: "https://billma.top")!
+    private let authorEmailURL = URL(string: "mailto:ma237103015@126.com")!
+
+    private var appVersion: String {
+        Bundle.main.object(forInfoDictionaryKey: "CFBundleShortVersionString") as? String ?? "1.1.1"
+    }
+
+    private var appBuild: String {
+        Bundle.main.object(forInfoDictionaryKey: "CFBundleVersion") as? String ?? "1"
+    }
+
+    var body: some View {
+        ScrollView {
+            VStack(spacing: 18) {
+                Image(nsImage: NSApplication.shared.applicationIconImage)
+                    .resizable()
+                    .interpolation(.high)
+                    .frame(width: 96, height: 96)
+                    .clipShape(RoundedRectangle(cornerRadius: 20, style: .continuous))
+
+                Text("Speed of Click")
+                    .font(.title.weight(.bold))
+
+                Text(L10n.text("about.description"))
+                    .font(.body)
+                    .foregroundStyle(.secondary)
+                    .multilineTextAlignment(.center)
+                    .frame(maxWidth: 700)
+
+                Text(L10n.format("about.version", appVersion, appBuild))
+                    .font(.subheadline)
+                    .foregroundStyle(.secondary)
+
+                Link(L10n.text("about.github_project"), destination: repositoryURL)
+
+                Divider()
+                    .frame(maxWidth: 700)
+
+                VStack(alignment: .leading, spacing: 8) {
+                    Text(L10n.text("about.author_title"))
+                        .font(.headline)
+
+                    Text(L10n.text("about.author_name"))
+                        .font(.subheadline.weight(.semibold))
+
+                    Link(L10n.text("about.author_github"), destination: authorGitHubURL)
+                    Link(L10n.text("about.author_website"), destination: authorWebsiteURL)
+                    Link("ma237103015@126.com", destination: authorEmailURL)
+                }
+                .frame(maxWidth: 700, alignment: .leading)
+
+                Divider()
+                    .frame(maxWidth: 700)
+
+                Text(L10n.text("about.ai_notice"))
+                    .font(.footnote)
+                    .foregroundStyle(.secondary)
+                    .multilineTextAlignment(.center)
+                    .frame(maxWidth: 700)
+            }
+            .frame(maxWidth: .infinity)
+            .padding(.horizontal, 24)
+            .padding(.vertical, 30)
         }
     }
 }

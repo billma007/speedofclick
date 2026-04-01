@@ -21,6 +21,10 @@ xcuserdata/
 build/
 DerivedData/
 *.moved-aside
+dist/
+*.xcarchive
+*.dmg
+*.zip
 
 # Swift Package Manager
 .build/
