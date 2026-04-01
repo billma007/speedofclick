@@ -52,103 +52,103 @@ struct WidgetSettingsView: View {
     @State private var isCheckingUpdate: Bool = false
     
     var body: some View {
-        VStack(alignment: .leading, spacing: 20) {
-            Text(L10n.text("widget.settings.title"))
-                .font(.title2)
-                .fontWeight(.bold)
-            
-            Text(L10n.text("widget.settings.description"))
-                .foregroundColor(.secondary)
-                .lineSpacing(4)
-                .lineLimit(nil)
-                .fixedSize(horizontal: false, vertical: true)
-                .frame(maxWidth: .infinity, alignment: .leading)
-            
-            Divider()
-            
-            VStack(alignment: .leading, spacing: 10) {
-                Text(L10n.text("widget.settings.range_title"))
-                    .font(.headline)
+        ScrollView {
+            VStack(alignment: .leading, spacing: 20) {
+                Text(L10n.text("widget.settings.title"))
+                    .font(.title2)
+                    .fontWeight(.bold)
                 
-                Picker(L10n.text("widget.settings.time_span"), selection: $dataManager.widgetTimeWindow) {
-                    ForEach(WidgetTimeWindow.allCases) { window in
-                        Text(window.title).tag(window)
-                    }
-                }
-                .pickerStyle(.radioGroup)
-                .frame(maxWidth: .infinity, alignment: .leading)
-            }
-            .padding(.vertical, 8)
-            
-            Spacer()
-            
-            Divider()
-            
-            VStack(alignment: .leading, spacing: 10) {
-                Text(L10n.text("widget.settings.data_management"))
-                    .font(.headline)
+                Text(L10n.text("widget.settings.description"))
                     .foregroundColor(.secondary)
-
-                HStack(spacing: 10) {
-                    Button(L10n.text("widget.settings.clear_data")) {
-                        showClearDataConfirm = true
-                    }
-                    .buttonStyle(.borderedProminent)
-
-                    Button(L10n.text("widget.settings.export_data")) {
-                        StorageManager.shared.exportData { result in
-                            switch result {
-                            case .success(let url):
-                                dataActionMessage = L10n.format("widget.settings.export_success", url.lastPathComponent)
-                            case .failure(let error):
-                                dataActionMessage = L10n.format("widget.settings.export_failed", error.localizedDescription)
-                            }
+                    .lineSpacing(4)
+                    .lineLimit(nil)
+                    .fixedSize(horizontal: false, vertical: true)
+                    .frame(maxWidth: .infinity, alignment: .leading)
+                
+                Divider()
+                
+                VStack(alignment: .leading, spacing: 10) {
+                    Text(L10n.text("widget.settings.range_title"))
+                        .font(.headline)
+                    
+                    Picker(L10n.text("widget.settings.time_span"), selection: $dataManager.widgetTimeWindow) {
+                        ForEach(WidgetTimeWindow.allCases) { window in
+                            Text(window.title).tag(window)
                         }
                     }
-                    .buttonStyle(.bordered)
+                    .pickerStyle(.radioGroup)
+                    .frame(maxWidth: .infinity, alignment: .leading)
+                }
+                .padding(.vertical, 8)
+                
+                Divider()
+                
+                VStack(alignment: .leading, spacing: 10) {
+                    Text(L10n.text("widget.settings.data_management"))
+                        .font(.headline)
+                        .foregroundColor(.secondary)
 
-                    Button(L10n.text("widget.settings.import_data")) {
-                        StorageManager.shared.importData { result in
-                            switch result {
-                            case .success(let fileCount):
-                                TypingDataManager.shared.reloadDataFromStorage()
-                                dataActionMessage = L10n.format("widget.settings.import_success", fileCount)
-                            case .failure(let error):
-                                dataActionMessage = L10n.format("widget.settings.import_failed", error.localizedDescription)
+                    HStack(spacing: 10) {
+                        Button(L10n.text("widget.settings.clear_data")) {
+                            showClearDataConfirm = true
+                        }
+                        .buttonStyle(.borderedProminent)
+
+                        Button(L10n.text("widget.settings.export_data")) {
+                            StorageManager.shared.exportData { result in
+                                switch result {
+                                case .success(let url):
+                                    dataActionMessage = L10n.format("widget.settings.export_success", url.lastPathComponent)
+                                case .failure(let error):
+                                    dataActionMessage = L10n.format("widget.settings.export_failed", error.localizedDescription)
+                                }
                             }
                         }
+                        .buttonStyle(.bordered)
+
+                        Button(L10n.text("widget.settings.import_data")) {
+                            StorageManager.shared.importData { result in
+                                switch result {
+                                case .success(let fileCount):
+                                    TypingDataManager.shared.reloadDataFromStorage()
+                                    dataActionMessage = L10n.format("widget.settings.import_success", fileCount)
+                                case .failure(let error):
+                                    dataActionMessage = L10n.format("widget.settings.import_failed", error.localizedDescription)
+                                }
+                            }
+                        }
+                        .buttonStyle(.bordered)
                     }
-                    .buttonStyle(.bordered)
 
-                }
-
-                Text(dataActionMessage.isEmpty ? L10n.text("widget.settings.default_hint") : dataActionMessage)
-                    .font(.caption)
-                    .foregroundColor(.secondary)
-            }
-            .padding(.top, 16)
-
-            Divider()
-
-            VStack(alignment: .leading, spacing: 10) {
-                Text(L10n.text("widget.settings.software_updates"))
-                    .font(.headline)
-                    .foregroundColor(.secondary)
-
-                HStack(spacing: 10) {
-                    Button(isCheckingUpdate ? L10n.text("widget.settings.checking_updates") : L10n.text("widget.settings.check_updates")) {
-                        checkForUpdates()
-                    }
-                    .buttonStyle(.bordered)
-                    .disabled(isCheckingUpdate)
-
-                    Text(L10n.format("widget.settings.version", appVersion, appBuild))
+                    Text(dataActionMessage.isEmpty ? L10n.text("widget.settings.default_hint") : dataActionMessage)
                         .font(.caption)
-                        .foregroundStyle(.secondary)
+                        .foregroundColor(.secondary)
+                }
+                .padding(.top, 16)
+
+                Divider()
+
+                VStack(alignment: .leading, spacing: 10) {
+                    Text(L10n.text("widget.settings.software_updates"))
+                        .font(.headline)
+                        .foregroundColor(.secondary)
+
+                    HStack(spacing: 10) {
+                        Button(isCheckingUpdate ? L10n.text("widget.settings.checking_updates") : L10n.text("widget.settings.check_updates")) {
+                            checkForUpdates()
+                        }
+                        .buttonStyle(.bordered)
+                        .disabled(isCheckingUpdate)
+
+                        Text(L10n.format("widget.settings.version", appVersion, appBuild))
+                            .font(.caption)
+                            .foregroundStyle(.secondary)
+                    }
                 }
             }
+            .frame(maxWidth: .infinity, alignment: .leading)
+            .padding(32)
         }
-        .padding(32)
         .alert(L10n.text("widget.settings.clear_confirm_title"), isPresented: $showClearDataConfirm) {
             Button(L10n.text("common.cancel"), role: .cancel) {}
             Button(L10n.text("widget.settings.clear_confirm_action"), role: .destructive) {
@@ -168,7 +168,7 @@ struct WidgetSettingsView: View {
     }
 
     private var appVersion: String {
-        Bundle.main.object(forInfoDictionaryKey: "CFBundleShortVersionString") as? String ?? "1.1.0"
+        Bundle.main.object(forInfoDictionaryKey: "CFBundleShortVersionString") as? String ?? "1.1.2"
     }
 
     private var appBuild: String {
@@ -207,9 +207,11 @@ struct AboutSoftwareView: View {
     private let authorGitHubURL = URL(string: "https://github.com/billma007")!
     private let authorWebsiteURL = URL(string: "https://billma.top")!
     private let authorEmailURL = URL(string: "mailto:ma237103015@126.com")!
+    private let licenseURL = URL(string: "https://www.gnu.org/licenses/lgpl-3.0.txt")!
+    @State private var showChangelog = false
 
     private var appVersion: String {
-        Bundle.main.object(forInfoDictionaryKey: "CFBundleShortVersionString") as? String ?? "1.1.1"
+        Bundle.main.object(forInfoDictionaryKey: "CFBundleShortVersionString") as? String ?? "1.1.2"
     }
 
     private var appBuild: String {
@@ -264,10 +266,46 @@ struct AboutSoftwareView: View {
                     .foregroundStyle(.secondary)
                     .multilineTextAlignment(.center)
                     .frame(maxWidth: 700)
+
+                VStack(spacing: 8) {
+                    HStack(spacing: 6) {
+                        Text(L10n.text("about.license_notice"))
+                            .foregroundStyle(.secondary)
+                        Link(L10n.text("about.license_name"), destination: licenseURL)
+                    }
+                    .font(.footnote)
+
+                    Button(L10n.text("about.changelog_button")) {
+                        showChangelog = true
+                    }
+                    .buttonStyle(.borderedProminent)
+                }
             }
             .frame(maxWidth: .infinity)
             .padding(.horizontal, 24)
             .padding(.vertical, 30)
+        }
+        .sheet(isPresented: $showChangelog) {
+            VStack(alignment: .leading, spacing: 12) {
+                Text(L10n.text("about.changelog_title"))
+                    .font(.title3.weight(.bold))
+
+                ScrollView {
+                    Text(L10n.text("about.changelog.1_1_2"))
+                        .frame(maxWidth: .infinity, alignment: .leading)
+                        .textSelection(.enabled)
+                }
+
+                HStack {
+                    Spacer()
+                    Button(L10n.text("common.cancel")) {
+                        showChangelog = false
+                    }
+                    .keyboardShortcut(.defaultAction)
+                }
+            }
+            .padding(20)
+            .frame(minWidth: 520, minHeight: 320)
         }
     }
 }
