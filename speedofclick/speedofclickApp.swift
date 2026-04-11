@@ -54,14 +54,16 @@ private struct StatusBarMenuContent: View {
     var body: some View {
         Button(openPanelTitle) {
             onOpenPanel()
-            let mainWindows = NSApp.windows.filter { $0.canBecomeMain }
-            if mainWindows.isEmpty {
-                openWindow(id: "main")
-            }
+            NSApp.unhide(nil)
+            openWindow(id: "main")
             NSApp.activate(ignoringOtherApps: true)
             DispatchQueue.main.async {
-                if let target = NSApp.windows.first(where: { $0.canBecomeMain }) {
+                let mainWindows = NSApp.windows.filter { $0.canBecomeMain }
+                if let target = mainWindows.first {
+                    target.orderFrontRegardless()
                     target.makeKeyAndOrderFront(nil)
+                } else {
+                    openWindow(id: "main")
                 }
             }
         }

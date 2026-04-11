@@ -62,6 +62,13 @@ struct ChartDataPoint: Identifiable, Equatable {
     let value: Double
 }
 
+struct TopKeyUsage: Identifiable, Equatable {
+    var id: String { key }
+    let key: String
+    let count: Int
+    let ratio: Double
+}
+
 /// Central state store for realtime metrics, chart points, and widget snapshots.
 class TypingDataManager: ObservableObject {
     static let shared = TypingDataManager()
@@ -69,6 +76,8 @@ class TypingDataManager: ObservableObject {
     @Published var currentSpeedStr: String = "0"
     @Published var liveSpeedStr: String = "0 KPM"
     @Published var chartData: [ChartDataPoint] = []
+    @Published var topKeyUsages: [TopKeyUsage] = []
+    @Published var focusedBucketEnd: Date? = nil
     
     @Published var selectedWindow: TimeWindow = .min1 {
         didSet {
@@ -112,8 +121,8 @@ class TypingDataManager: ObservableObject {
         self.rawKeystrokes = pastData.filter { now.timeIntervalSince($0) <= keepDuration + 60 }
     }
     
-    func addKeystroke(_ date: Date) {
-        StorageManager.shared.saveKeystroke(date)
+    func addKeystroke(_ date: Date, key: String? = nil) {
+        StorageManager.shared.saveKeystroke(date, keyIdentifier: key)
         dataQueue.async {
             self.rawKeystrokes.append(date)
         }
@@ -142,10 +151,37 @@ class TypingDataManager: ObservableObject {
                 self?.tick()
             }
     }
+
+    func focusOnBucketEnding(at bucketEnd: Date) {
+        if Thread.isMainThread {
+            focusedBucketEnd = bucketEnd
+            tick()
+            return
+        }
+
+        DispatchQueue.main.async {
+            self.focusedBucketEnd = bucketEnd
+            self.tick()
+        }
+    }
+
+    func returnToRealtime() {
+        if Thread.isMainThread {
+            focusedBucketEnd = nil
+            tick()
+            return
+        }
+
+        DispatchQueue.main.async {
+            self.focusedBucketEnd = nil
+            self.tick()
+        }
+    }
     
     private func tick() {
         let now = Date()
         let interval = selectedWindow.timeInterval
+        let capturedFocusedBucketEnd = focusedBucketEnd
         
         dataQueue.async {
             // Keep enough history for both dashboard rendering and widget recomputation.
@@ -158,7 +194,6 @@ class TypingDataManager: ObservableObject {
             let recentLimit = now.addingTimeInterval(-3.0)
             let recentCount = self.rawKeystrokes.filter { $0 >= recentLimit }.count
             let kpm = Double(recentCount) * (60.0 / 3.0)
-            let formattedLiveSpeed = String(format: "%.0f KPM", kpm)
             
             // Compute aligned bucket boundaries for chart points.
             let snappedNowInt = floor(now.timeIntervalSince1970 / interval) * interval
@@ -177,8 +212,47 @@ class TypingDataManager: ObservableObject {
             }
             
             let finalPoints = points.sorted(by: { $0.time < $1.time })
-            let currentBucketHits = finalPoints.last?.value ?? 0
-            let formattedHits = String(format: "%.0f", currentBucketHits)
+            let latestBucketEnd = finalPoints.last?.time ?? currentBucketEnd
+
+            var effectiveBucketEnd = latestBucketEnd
+            var resolvedFocusedBucketEnd: Date? = nil
+            if let focused = capturedFocusedBucketEnd,
+               finalPoints.contains(where: { abs($0.time.timeIntervalSince(focused)) < 0.0001 }) {
+                effectiveBucketEnd = focused
+                resolvedFocusedBucketEnd = focused
+            }
+
+            let selectedBucketHits = finalPoints.first(where: {
+                abs($0.time.timeIntervalSince(effectiveBucketEnd)) < 0.0001
+            })?.value ?? (finalPoints.last?.value ?? 0)
+            let formattedHits = String(format: "%.0f", selectedBucketHits)
+
+            let topIntervalStart = effectiveBucketEnd.addingTimeInterval(-interval)
+            let keyCounts = StorageManager.shared.fetchKeyCounts(from: topIntervalStart, to: effectiveBucketEnd)
+            let totalKeyCount = max(1, keyCounts.values.reduce(0, +))
+            let topKeys = keyCounts
+                .sorted {
+                    if $0.value == $1.value {
+                        return $0.key < $1.key
+                    }
+                    return $0.value > $1.value
+                }
+                .prefix(3)
+                .map {
+                    TopKeyUsage(
+                        key: $0.key,
+                        count: $0.value,
+                        ratio: Double($0.value) / Double(totalKeyCount)
+                    )
+                }
+
+            let effectiveKpm: Double
+            if resolvedFocusedBucketEnd == nil {
+                effectiveKpm = kpm
+            } else {
+                effectiveKpm = selectedBucketHits / interval * 60.0
+            }
+            let formattedLiveSpeed = String(format: "%.0f KPM", effectiveKpm)
             
             // Persist pre-aggregated data for WidgetKit consumption.
             self.syncDataToWidget()
@@ -191,6 +265,9 @@ class TypingDataManager: ObservableObject {
                         self.currentSpeedStr = formattedHits
                     }
                 }
+
+                self.topKeyUsages = topKeys
+                self.focusedBucketEnd = resolvedFocusedBucketEnd
                 
                 let newWindowEnd = currentBucketEnd
                 let newWindowStart = currentBucketEnd.addingTimeInterval(-interval * Double(self.displayBarCount))

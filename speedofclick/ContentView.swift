@@ -168,7 +168,7 @@ struct WidgetSettingsView: View {
     }
 
     private var appVersion: String {
-        Bundle.main.object(forInfoDictionaryKey: "CFBundleShortVersionString") as? String ?? "1.1.2"
+        Bundle.main.object(forInfoDictionaryKey: "CFBundleShortVersionString") as? String ?? "1.1.3"
     }
 
     private var appBuild: String {
@@ -211,11 +211,16 @@ struct AboutSoftwareView: View {
     @State private var showChangelog = false
 
     private var appVersion: String {
-        Bundle.main.object(forInfoDictionaryKey: "CFBundleShortVersionString") as? String ?? "1.1.2"
+        Bundle.main.object(forInfoDictionaryKey: "CFBundleShortVersionString") as? String ?? "1.1.3"
     }
 
     private var appBuild: String {
         Bundle.main.object(forInfoDictionaryKey: "CFBundleVersion") as? String ?? "1"
+    }
+
+    private var changelogKey: String {
+        let normalized = appVersion.replacingOccurrences(of: ".", with: "_")
+        return "about.changelog.\(normalized)"
     }
 
     var body: some View {
@@ -291,7 +296,7 @@ struct AboutSoftwareView: View {
                     .font(.title3.weight(.bold))
 
                 ScrollView {
-                    Text(L10n.text("about.changelog.1_1_2"))
+                    Text(L10n.text(changelogKey))
                         .frame(maxWidth: .infinity, alignment: .leading)
                         .textSelection(.enabled)
                 }
@@ -314,6 +319,33 @@ struct DashboardView: View {
     @ObservedObject private var eventMonitor = EventMonitor.shared
     @StateObject private var permissionsManager = PermissionsManager()
     @ObservedObject private var dataManager = TypingDataManager.shared
+
+    private func displayKeyName(_ key: String) -> String {
+        if key == "others" {
+            return L10n.text("dashboard.key_others")
+        }
+        return key.uppercased()
+    }
+
+    private func isFocusedPoint(_ point: ChartDataPoint) -> Bool {
+        guard let focused = dataManager.focusedBucketEnd else { return false }
+        return abs(point.time.timeIntervalSince(focused)) < 0.0001
+    }
+
+    private func handleBucketDoubleClick(at date: Date) {
+        guard let nearest = dataManager.chartData.min(by: {
+            abs($0.time.timeIntervalSince(date)) < abs($1.time.timeIntervalSince(date))
+        }) else {
+            return
+        }
+
+        if let latest = dataManager.chartData.last,
+           abs(nearest.time.timeIntervalSince(latest.time)) < 0.0001 {
+            dataManager.returnToRealtime()
+        } else {
+            dataManager.focusOnBucketEnding(at: nearest.time)
+        }
+    }
     
     var body: some View {
         let averageHits = dataManager.chartData.isEmpty
@@ -343,6 +375,34 @@ struct DashboardView: View {
                             .foregroundStyle(.tertiary)
                             .padding(.leading, 4)
                     }
+
+                    VStack(alignment: .leading, spacing: 3) {
+                        Text(L10n.text("dashboard.top_keys_title"))
+                            .font(.caption)
+                            .foregroundStyle(.secondary)
+
+                        ForEach(0..<3, id: \.self) { index in
+                            if index < dataManager.topKeyUsages.count {
+                                let usage = dataManager.topKeyUsages[index]
+                                Text(
+                                    L10n.format(
+                                        "dashboard.top_key_line",
+                                        index + 1,
+                                        displayKeyName(usage.key),
+                                        usage.count,
+                                        usage.ratio * 100.0
+                                    )
+                                )
+                                .font(.caption)
+                                .foregroundStyle(.secondary)
+                            } else {
+                                Text(L10n.format("dashboard.top_key_placeholder", index + 1))
+                                    .font(.caption)
+                                    .foregroundStyle(.tertiary)
+                            }
+                        }
+                    }
+                    .padding(.top, 6)
                 }
                 
                 Spacer()
@@ -375,10 +435,17 @@ struct DashboardView: View {
                         .pickerStyle(.segmented)
                         .frame(width: 170)
                     }
+
+                    if dataManager.focusedBucketEnd != nil {
+                        Button(L10n.text("dashboard.back_to_now")) {
+                            dataManager.returnToRealtime()
+                        }
+                        .buttonStyle(.bordered)
+                    }
                 }
             }
             .padding(.horizontal, 24)
-            .padding(.top, 24)
+            .padding(.top, 36)
             .padding(.bottom, 16)
             
             // MARK: Realtime Chart
@@ -408,9 +475,13 @@ struct DashboardView: View {
                         y: .value("Hits", point.value)
                     )
                     .foregroundStyle(
-                        point.value >= averageHits
-                        ? LinearGradient(colors: [.mint.opacity(0.95), .teal.opacity(0.95)], startPoint: .bottom, endPoint: .top)
-                        : LinearGradient(colors: [.cyan.opacity(0.95), .blue.opacity(0.85)], startPoint: .bottom, endPoint: .top)
+                        isFocusedPoint(point)
+                        ? LinearGradient(colors: [.orange.opacity(0.98), .red.opacity(0.92)], startPoint: .bottom, endPoint: .top)
+                        : (
+                            point.value >= averageHits
+                            ? LinearGradient(colors: [.mint.opacity(0.95), .teal.opacity(0.95)], startPoint: .bottom, endPoint: .top)
+                            : LinearGradient(colors: [.cyan.opacity(0.95), .blue.opacity(0.85)], startPoint: .bottom, endPoint: .top)
+                        )
                     )
                     .clipShape(RoundedRectangle(cornerRadius: 4))
                 }
@@ -440,6 +511,26 @@ struct DashboardView: View {
                     AxisGridLine()
                     AxisTick()
                     AxisValueLabel()
+                }
+            }
+            .chartOverlay { proxy in
+                GeometryReader { geometry in
+                    Rectangle()
+                        .fill(Color.clear)
+                        .contentShape(Rectangle())
+                        .gesture(
+                            SpatialTapGesture(count: 2)
+                                .onEnded { value in
+                                    guard let plotFrame = proxy.plotFrame else { return }
+                                    let plotRect = geometry[plotFrame]
+                                    let relativeX = value.location.x - plotRect.origin.x
+
+                                    guard relativeX >= 0, relativeX <= plotRect.size.width else { return }
+                                    guard let tappedDate: Date = proxy.value(atX: relativeX) else { return }
+
+                                    handleBucketDoubleClick(at: tappedDate)
+                                }
+                        )
                 }
             }
             // Animate only when chart data changes to avoid unnecessary layout churn.

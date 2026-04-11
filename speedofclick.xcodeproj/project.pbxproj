@@ -377,7 +377,7 @@
 				CODE_SIGN_ENTITLEMENTS = speedofclick/speedofclick.entitlements;
 				CODE_SIGN_STYLE = Automatic;
 				COMBINE_HIDPI_IMAGES = YES;
-						CURRENT_PROJECT_VERSION = 15;
+						CURRENT_PROJECT_VERSION = 16;
 				DEVELOPMENT_TEAM = BRG2AXQ3MX;
 				ENABLE_APP_SANDBOX = NO;
 				ENABLE_HARDENED_RUNTIME = YES;
@@ -388,7 +388,7 @@
 					"$(inherited)",
 					"@executable_path/../Frameworks",
 				);
-						MARKETING_VERSION = 1.1.2;
+						MARKETING_VERSION = 1.1.3;
 				PRODUCT_BUNDLE_IDENTIFIER = bm007.speedofclick;
 				PRODUCT_NAME = "$(TARGET_NAME)";
 				REGISTER_APP_GROUPS = YES;
@@ -409,7 +409,7 @@
 				CODE_SIGN_ENTITLEMENTS = speedofclick/speedofclick.entitlements;
 				CODE_SIGN_STYLE = Automatic;
 				COMBINE_HIDPI_IMAGES = YES;
-						CURRENT_PROJECT_VERSION = 15;
+						CURRENT_PROJECT_VERSION = 16;
 				DEVELOPMENT_TEAM = BRG2AXQ3MX;
 				ENABLE_APP_SANDBOX = NO;
 				ENABLE_HARDENED_RUNTIME = YES;
@@ -420,7 +420,7 @@
 					"$(inherited)",
 					"@executable_path/../Frameworks",
 				);
-						MARKETING_VERSION = 1.1.2;
+						MARKETING_VERSION = 1.1.3;
 				PRODUCT_BUNDLE_IDENTIFIER = bm007.speedofclick;
 				PRODUCT_NAME = "$(TARGET_NAME)";
 				REGISTER_APP_GROUPS = YES;
@@ -440,7 +440,7 @@
 				ASSETCATALOG_COMPILER_WIDGET_BACKGROUND_COLOR_NAME = WidgetBackground;
 				CODE_SIGN_ENTITLEMENTS = SpeedWidgetExtension.entitlements;
 				CODE_SIGN_STYLE = Automatic;
-						CURRENT_PROJECT_VERSION = 15;
+						CURRENT_PROJECT_VERSION = 16;
 				DEVELOPMENT_TEAM = BRG2AXQ3MX;
 				ENABLE_APP_SANDBOX = NO;
 				ENABLE_HARDENED_RUNTIME = YES;
@@ -454,7 +454,7 @@
 					"@executable_path/../../../../Frameworks",
 				);
 				MACOSX_DEPLOYMENT_TARGET = 26.2;
-						MARKETING_VERSION = 1.1.2;
+						MARKETING_VERSION = 1.1.3;
 				PRODUCT_BUNDLE_IDENTIFIER = bm007.speedofclick.SpeedWidget;
 				PRODUCT_NAME = "$(TARGET_NAME)";
 				REGISTER_APP_GROUPS = YES;
@@ -474,7 +474,7 @@
 				ASSETCATALOG_COMPILER_WIDGET_BACKGROUND_COLOR_NAME = WidgetBackground;
 				CODE_SIGN_ENTITLEMENTS = SpeedWidgetExtension.entitlements;
 				CODE_SIGN_STYLE = Automatic;
-						CURRENT_PROJECT_VERSION = 15;
+						CURRENT_PROJECT_VERSION = 16;
 				DEVELOPMENT_TEAM = BRG2AXQ3MX;
 				ENABLE_APP_SANDBOX = NO;
 				ENABLE_HARDENED_RUNTIME = YES;
@@ -488,7 +488,7 @@
 					"@executable_path/../../../../Frameworks",
 				);
 				MACOSX_DEPLOYMENT_TARGET = 26.2;
-						MARKETING_VERSION = 1.1.2;
+						MARKETING_VERSION = 1.1.3;
 				PRODUCT_BUNDLE_IDENTIFIER = bm007.speedofclick.SpeedWidget;
 				PRODUCT_NAME = "$(TARGET_NAME)";
 				REGISTER_APP_GROUPS = YES;

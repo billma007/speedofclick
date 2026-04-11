@@ -105,11 +105,251 @@ struct SimpleEntry: TimelineEntry {
 }
 
 struct Provider: TimelineProvider {
+    private let appGroupIdentifier = "group.com.billma.speedofclick.shared"
+    private let historyDataKey = "speedofclick_historical_data"
+    private let widgetTimeWindowKey = "speedofclick_widget_window"
+
+    private enum WidgetWindow: Int {
+        case oneHour = 1
+        case threeHours = 3
+        case twelveHours = 12
+
+        var totalTimeInterval: TimeInterval {
+            TimeInterval(rawValue * 3600)
+        }
+
+        var stepInterval: TimeInterval {
+            switch self {
+            case .oneHour:
+                return 300
+            case .threeHours:
+                return 900
+            case .twelveHours:
+                return 3600
+            }
+        }
+
+        var title: String {
+            switch self {
+            case .oneHour:
+                return WidgetL10n.text("widget.window.1h")
+            case .threeHours:
+                return WidgetL10n.text("widget.window.3h")
+            case .twelveHours:
+                return WidgetL10n.text("widget.window.12h")
+            }
+        }
+    }
+
+    private struct PayloadResult {
+        let history: [KeystrokeEntry]
+        let totalHits: Int
+        let window: WidgetWindow
+    }
+
     private var placeholderData: [KeystrokeEntry] {
         let now = Date()
         return (0..<12).reversed().map { i in
             KeystrokeEntry(time: now.addingTimeInterval(-Double(i) * 3600), value: 0)
         }
+    }
+
+    private var utcCalendar: Calendar {
+        var calendar = Calendar(identifier: .gregorian)
+        calendar.timeZone = TimeZone(secondsFromGMT: 0) ?? .gmt
+        return calendar
+    }
+
+    private func parseInt(_ raw: Any?) -> Int? {
+        if let intVal = raw as? Int {
+            return intVal
+        }
+        if let numVal = raw as? NSNumber {
+            return numVal.intValue
+        }
+        if let strVal = raw as? String {
+            return Int(strVal)
+        }
+        return nil
+    }
+
+    private func parseDouble(_ raw: Any?) -> Double? {
+        if let dblVal = raw as? Double {
+            return dblVal
+        }
+        if let intVal = raw as? Int {
+            return Double(intVal)
+        }
+        if let numVal = raw as? NSNumber {
+            return numVal.doubleValue
+        }
+        if let strVal = raw as? String {
+            return Double(strVal)
+        }
+        return nil
+    }
+
+    private func resolvedWindow(rawValue: Int?) -> WidgetWindow {
+        if let raw = rawValue, let window = WidgetWindow(rawValue: raw) {
+            return window
+        }
+
+        let defaults = UserDefaults(suiteName: appGroupIdentifier)
+        if let stored = defaults?.object(forKey: widgetTimeWindowKey),
+           let raw = parseInt(stored),
+           let window = WidgetWindow(rawValue: raw) {
+            return window
+        }
+
+        return .twelveHours
+    }
+
+    private func loadFromWidgetPayload() -> PayloadResult? {
+        guard let groupURL = FileManager.default.containerURL(forSecurityApplicationGroupIdentifier: appGroupIdentifier) else {
+            return nil
+        }
+
+        let fileURL = groupURL.appendingPathComponent("widget_data.json")
+        guard let data = try? Data(contentsOf: fileURL),
+              let dict = try? JSONSerialization.jsonObject(with: data, options: []) as? [String: Any] else {
+            return nil
+        }
+
+        let window = resolvedWindow(rawValue: parseInt(dict[widgetTimeWindowKey]))
+        guard let rawArray = dict[historyDataKey] as? [[String: Any]] else {
+            return PayloadResult(history: [], totalHits: 0, window: window)
+        }
+
+        var parsedHistory: [KeystrokeEntry] = []
+        parsedHistory.reserveCapacity(rawArray.count)
+        var totalHits = 0
+
+        for item in rawArray {
+            guard let timestamp = parseDouble(item["time"]),
+                  let value = parseDouble(item["value"]) else {
+                continue
+            }
+
+            parsedHistory.append(
+                KeystrokeEntry(
+                    time: Date(timeIntervalSince1970: timestamp),
+                    value: value
+                )
+            )
+            totalHits += Int(value.rounded())
+        }
+
+        parsedHistory.sort { $0.time < $1.time }
+        return PayloadResult(history: parsedHistory, totalHits: totalHits, window: window)
+    }
+
+    private func dayStartUTC(for dayKey: String) -> Date? {
+        let parts = dayKey.split(separator: "-")
+        guard parts.count == 3,
+              let year = Int(parts[0]),
+              let month = Int(parts[1]),
+              let day = Int(parts[2]) else {
+            return nil
+        }
+
+        var comps = DateComponents()
+        comps.year = year
+        comps.month = month
+        comps.day = day
+        comps.hour = 0
+        comps.minute = 0
+        comps.second = 0
+        comps.timeZone = TimeZone(secondsFromGMT: 0)
+        return utcCalendar.date(from: comps)
+    }
+
+    private func bucketMapFromDayLog(_ dict: [String: Any]) -> [Int: Int] {
+        if let minuteBuckets = dict["minuteBuckets"] as? [String: Any] {
+            var result: [Int: Int] = [:]
+            for (key, value) in minuteBuckets {
+                guard let offset = Int(key), offset >= 0,
+                      let count = parseInt(value), count > 0 else {
+                    continue
+                }
+                result[offset, default: 0] += count
+            }
+            return result
+        }
+
+        if let legacyBuckets = dict["buckets"] as? [String: Any] {
+            var result: [Int: Int] = [:]
+            for (key, value) in legacyBuckets {
+                guard let legacyOffset = Int(key), legacyOffset >= 0,
+                      let count = parseInt(value), count > 0 else {
+                    continue
+                }
+                let minuteOffset = (legacyOffset / 60) * 60
+                result[minuteOffset, default: 0] += count
+            }
+            return result
+        }
+
+        return [:]
+    }
+
+    private func fallbackFromLogs(window: WidgetWindow, now: Date) -> PayloadResult {
+        let step = window.stepInterval
+        let totalWindow = window.totalTimeInterval
+        let displayCount = 12
+
+        let snappedNow = floor(now.timeIntervalSince1970 / step) * step
+        let currentBucketEnd = Date(timeIntervalSince1970: snappedNow)
+        let rangeStart = currentBucketEnd.addingTimeInterval(-totalWindow)
+
+        var bucketTotals = Array(repeating: 0, count: displayCount)
+
+        guard let groupURL = FileManager.default.containerURL(forSecurityApplicationGroupIdentifier: appGroupIdentifier) else {
+            let history = (0..<displayCount).map { index in
+                let bucketEnd = rangeStart.addingTimeInterval(Double(index + 1) * step)
+                return KeystrokeEntry(time: bucketEnd, value: 0)
+            }
+            return PayloadResult(history: history, totalHits: 0, window: window)
+        }
+
+        let logDir = groupURL.appendingPathComponent("KeystrokesLogs")
+        let dayStart = utcCalendar.startOfDay(for: rangeStart)
+        let dayEnd = utcCalendar.startOfDay(for: currentBucketEnd)
+        let dayCount = max(0, utcCalendar.dateComponents([.day], from: dayStart, to: dayEnd).day ?? 0)
+
+        for dayOffset in 0...dayCount {
+            guard let day = utcCalendar.date(byAdding: .day, value: dayOffset, to: dayStart) else { continue }
+            let comps = utcCalendar.dateComponents([.year, .month, .day], from: day)
+            guard let year = comps.year, let month = comps.month, let dayValue = comps.day else { continue }
+            let dayKey = String(format: "%04d-%02d-%02d", year, month, dayValue)
+            let logURL = logDir.appendingPathComponent("\(dayKey).log")
+
+            guard let data = try? Data(contentsOf: logURL),
+                  let json = try? JSONSerialization.jsonObject(with: data, options: []) as? [String: Any],
+                  let dayStartUTC = dayStartUTC(for: dayKey) else {
+                continue
+            }
+
+            let minuteBuckets = bucketMapFromDayLog(json)
+            for (offset, count) in minuteBuckets where count > 0 {
+                let pointTime = dayStartUTC.addingTimeInterval(TimeInterval(offset))
+                if pointTime < rangeStart || pointTime >= currentBucketEnd {
+                    continue
+                }
+
+                let index = Int((pointTime.timeIntervalSince(rangeStart)) / step)
+                if index >= 0 && index < displayCount {
+                    bucketTotals[index] += count
+                }
+            }
+        }
+
+        let history = (0..<displayCount).map { index in
+            let bucketEnd = rangeStart.addingTimeInterval(Double(index + 1) * step)
+            return KeystrokeEntry(time: bucketEnd, value: Double(bucketTotals[index]))
+        }
+        let totalHits = bucketTotals.reduce(0, +)
+
+        return PayloadResult(history: history, totalHits: totalHits, window: window)
     }
     
     func placeholder(in context: Context) -> SimpleEntry {
@@ -121,45 +361,23 @@ struct Provider: TimelineProvider {
     }
 
     func getTimeline(in context: Context, completion: @escaping (Timeline<Entry>) -> ()) {
-        var parsedHistory: [KeystrokeEntry] = []
-        var totalHits: Int = 0
-        var windowTitle = WidgetL10n.text("widget.window.12h")
-        
-        if let groupURL = FileManager.default.containerURL(forSecurityApplicationGroupIdentifier: "group.com.billma.speedofclick.shared") {
-            let fileURL = groupURL.appendingPathComponent("widget_data.json")
-            if let data = try? Data(contentsOf: fileURL) {
-                if let dict = try? JSONSerialization.jsonObject(with: data, options: []) as? [String: Any] {
-                    if let rawArray = dict["speedofclick_historical_data"] as? [[String: Any]] {
-                        for item in rawArray {
-                            if let timeStampNum = item["time"] as? NSNumber,
-                               let valNum = item["value"] as? NSNumber {
-                                parsedHistory.append(KeystrokeEntry(time: Date(timeIntervalSince1970: timeStampNum.doubleValue), value: valNum.doubleValue))
-                                totalHits += Int(valNum.doubleValue)
-                            }
-                        }
-                    }
-                    
-                    if let windowRaw = dict["speedofclick_widget_window"] as? Int, windowRaw != 0 {
-                        if windowRaw == 1 { windowTitle = WidgetL10n.text("widget.window.1h") }
-                        else if windowRaw == 3 { windowTitle = WidgetL10n.text("widget.window.3h") }
-                        else if windowRaw == 12 { windowTitle = WidgetL10n.text("widget.window.12h") }
-                    }
-                }
-            }
+        let now = Date()
+        let payload = loadFromWidgetPayload()
+        var result: PayloadResult
+
+        if let payload, !payload.history.isEmpty {
+            result = payload
+        } else {
+            let fallbackWindow = payload?.window ?? resolvedWindow(rawValue: nil)
+            result = fallbackFromLogs(window: fallbackWindow, now: now)
         }
-        
-        if parsedHistory.isEmpty || parsedHistory.count == 1 {
-            // Provide stable fallback data for empty or malformed payloads.
-            let now = Date()
-            parsedHistory = (0..<12).reversed().map { i in
-                KeystrokeEntry(time: now.addingTimeInterval(-Double(i) * 3600), value: 0)
-            }
-        }
-        
-        // Charts expect chronological ordering for consistent axes.
-        parsedHistory.sort { $0.time < $1.time }
-        
-        let entry = SimpleEntry(date: Date(), history: parsedHistory, totalRecentHits: totalHits, timeWindowTitle: windowTitle)
+
+        let entry = SimpleEntry(
+            date: now,
+            history: result.history,
+            totalRecentHits: result.totalHits,
+            timeWindowTitle: result.window.title
+        )
         
         // Request periodic refresh as a fallback to manual timeline reloads.
         completion(Timeline(entries: [entry], policy: .after(Date().addingTimeInterval(900))))
@@ -350,6 +568,11 @@ struct SpeedWidgetEntryView : View {
                 }
             }
         }
+        .chartPlotStyle { plotArea in
+            // Keep plot background transparent to avoid opaque fill artifacts
+            // in desktop-selection rendering mode on macOS.
+            plotArea.background(Color.clear)
+        }
         .frame(maxWidth: .infinity, maxHeight: .infinity)
     }
 }
@@ -360,7 +583,9 @@ struct SpeedWidget: Widget {
         StaticConfiguration(kind: kind, provider: Provider()) { entry in
             if #available(macOS 14.0, *) {
                 SpeedWidgetEntryView(entry: entry)
-                    .containerBackground(.fill.tertiary, for: .widget)
+                    .containerBackground(for: .widget) {
+                        Color(nsColor: .windowBackgroundColor).opacity(0.72)
+                    }
             } else {
                 SpeedWidgetEntryView(entry: entry)
                     .padding()

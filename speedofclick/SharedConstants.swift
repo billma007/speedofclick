@@ -97,6 +97,11 @@ public enum L10n {
         "dashboard.time_range": "时间范围",
         "dashboard.chart_type": "图表类型",
         "dashboard.avg_label": "均值 %d",
+        "dashboard.top_keys_title": "该间隔内按键 Top 3",
+        "dashboard.top_key_line": "%d. %@：%d 次（%.1f%%）",
+        "dashboard.top_key_placeholder": "%d. --",
+        "dashboard.key_others": "其他",
+        "dashboard.back_to_now": "回到现在",
         "dashboard.auto_start": "开机自启动",
         "common.quit": "退出",
 
@@ -162,6 +167,7 @@ public enum L10n {
         "about.license_name": "GNU LGPL 3.0",
         "about.changelog_button": "更新日志",
         "about.changelog_title": "更新日志",
+        "about.changelog.1_1_3": "1.1.3\n\n- 实时分析新增柱条双击查看：双击任一柱条可切换为该时段统计数据。\n- 新增“回到现在”按钮，且双击最后一根柱条可快速恢复实时数据。\n- 小组件数据读取增加日志回退机制，避免偶发共享文件失效时出现空数据。",
         "about.changelog.1_1_2": "1.1.2\n\n- 新增 GNU LGPL 3.0 协议声明，并在关于页提供协议全文查看入口。\n- 优化软件设置布局，支持滚动浏览，避免窄窗口下操作按钮被遮挡。\n- 关于软件页新增“更新日志”按钮，可在应用内查看版本变更。",
 
         "common.times_unit": "次",
@@ -211,6 +217,11 @@ public enum L10n {
         "dashboard.time_range": "Time Range",
         "dashboard.chart_type": "Chart Type",
         "dashboard.avg_label": "Avg %d",
+        "dashboard.top_keys_title": "Top 3 Keys In This Interval",
+        "dashboard.top_key_line": "%d. %@: %d (%.1f%%)",
+        "dashboard.top_key_placeholder": "%d. --",
+        "dashboard.key_others": "Others",
+        "dashboard.back_to_now": "Back To Now",
         "dashboard.auto_start": "Launch at Login",
         "common.quit": "Quit",
 
@@ -276,6 +287,7 @@ public enum L10n {
         "about.license_name": "GNU LGPL 3.0",
         "about.changelog_button": "Changelog",
         "about.changelog_title": "Changelog",
+        "about.changelog.1_1_3": "1.1.3\n\n- Added bar double-click inspection in Realtime Analysis to view metrics for the selected bucket interval.\n- Added a Back To Now action, and double-clicking the latest bar now restores realtime mode.\n- Added widget data fallback from shared log files to prevent occasional empty data states.",
         "about.changelog.1_1_2": "1.1.2\n\n- Added a GNU LGPL 3.0 license declaration with an in-app link to the full license text.\n- Improved Software Settings layout to support scrolling so controls are not clipped in narrow windows.\n- Added a Changelog button in About to view version updates inside the app.",
 
         "common.times_unit": "hits",
@@ -325,6 +337,11 @@ public enum L10n {
         "dashboard.time_range": "Plage",
         "dashboard.chart_type": "Type de graphique",
         "dashboard.avg_label": "Moy %d",
+        "dashboard.top_keys_title": "Top 3 des touches sur cet intervalle",
+        "dashboard.top_key_line": "%d. %@ : %d (%.1f%%)",
+        "dashboard.top_key_placeholder": "%d. --",
+        "dashboard.key_others": "Autres",
+        "dashboard.back_to_now": "Retour au direct",
         "dashboard.auto_start": "Demarrer a la connexion",
         "common.quit": "Quitter",
 
@@ -390,6 +407,7 @@ public enum L10n {
         "about.license_name": "GNU LGPL 3.0",
         "about.changelog_button": "Journal des modifications",
         "about.changelog_title": "Journal des modifications",
+        "about.changelog.1_1_3": "1.1.3\n\n- Ajout de l'inspection par double-clic des barres dans l'analyse temps reel pour afficher les statistiques de l'intervalle selectionne.\n- Ajout de l'action Retour au direct, et le double-clic sur la derniere barre restaure le mode temps reel.\n- Ajout d'un mecanisme de secours depuis les journaux partages pour eviter les etats de widget sans donnees.",
         "about.changelog.1_1_2": "1.1.2\n\n- Ajout d'une declaration de licence GNU LGPL 3.0 avec un acces direct au texte complet dans l'application.\n- Amelioration de la mise en page des Parametres logiciel avec defilement pour eviter les controles coupes dans les fenetres etroites.\n- Ajout d'un bouton Journal des modifications dans A propos pour consulter les changements de version.",
 
         "common.times_unit": "frappes",
